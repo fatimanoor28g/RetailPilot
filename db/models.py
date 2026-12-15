@@ -1,0 +1,102 @@
+from datetime import datetime
+from decimal import Decimal
+
+from sqlalchemy import (
+    BigInteger,
+    Boolean,
+    DateTime,
+    ForeignKey,
+    Index,
+    Numeric,
+    String,
+    UniqueConstraint,
+    func,
+)
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+class Competitor(Base):
+    """A competitor Shopify store, e.g. https://example-store.com"""
+
+    __tablename__ = "competitors"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(200))
+    base_url: Mapped[str] = mapped_column(String(500), unique=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+    products: Mapped[list["Product"]] = relationship(
+        back_populates="competitor", cascade="all, delete-orphan"
+    )
+
+
+class Product(Base):
+    """A product from a competitor's public /products.json feed."""
+
+    __tablename__ = "products"
+    __table_args__ = (UniqueConstraint("competitor_id", "handle"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    competitor_id: Mapped[int] = mapped_column(
+        ForeignKey("competitors.id", ondelete="CASCADE"), index=True
+    )
+    shopify_product_id: Mapped[int] = mapped_column(BigInteger)
+    handle: Mapped[str] = mapped_column(String(300))
+    title: Mapped[str] = mapped_column(String(500))
+    last_seen_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+    competitor: Mapped[Competitor] = relationship(back_populates="products")
+    variants: Mapped[list["Variant"]] = relationship(
+        back_populates="product", cascade="all, delete-orphan"
+    )
+
+
+class Variant(Base):
+    """Shopify sets prices per variant, so price tracking happens at this level."""
+
+    __tablename__ = "variants"
+    __table_args__ = (UniqueConstraint("product_id", "shopify_variant_id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    product_id: Mapped[int] = mapped_column(
+        ForeignKey("products.id", ondelete="CASCADE"), index=True
+    )
+    shopify_variant_id: Mapped[int] = mapped_column(BigInteger)
+    title: Mapped[str] = mapped_column(String(300))
+
+    product: Mapped[Product] = relationship(back_populates="variants")
+    snapshots: Mapped[list["PriceSnapshot"]] = relationship(
+        back_populates="variant", cascade="all, delete-orphan"
+    )
+
+
+class PriceSnapshot(Base):
+    """One row per check. Comparing with the previous row shows the price change."""
+
+    __tablename__ = "price_history"
+    __table_args__ = (
+        Index("ix_price_history_variant_captured", "variant_id", "captured_at"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    variant_id: Mapped[int] = mapped_column(
+        ForeignKey("variants.id", ondelete="CASCADE")
+    )
+    price: Mapped[Decimal] = mapped_column(Numeric(12, 2))
+    compare_at_price: Mapped[Decimal | None] = mapped_column(
+        Numeric(12, 2), nullable=True
+    )
+    available: Mapped[bool] = mapped_column(Boolean)
+    captured_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+    variant: Mapped[Variant] = relationship(back_populates="snapshots")

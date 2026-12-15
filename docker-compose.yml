@@ -1,0 +1,20 @@
+services:
+  db:
+    image: postgres:16
+    container_name: retailpilot-db
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-retailpilot}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-retailpilot}
+      POSTGRES_DB: ${POSTGRES_DB:-retailpilot}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-retailpilot}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  pgdata:
