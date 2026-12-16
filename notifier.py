@@ -2,9 +2,47 @@ import os
 import smtplib
 from email.message import EmailMessage
 
+import requests
+
+GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.8-flash")
+GEMINI_URL = f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent"
+
+
+def _change_lines(changes: list[dict]) -> list[str]:
+    return [f"- {c['product']} / {c['variant']}: {c['old']} -> {c['new']}" for c in changes]
+
+
+def summarize_changes(changes: list[dict], store_url: str) -> str | None:
+    """Asks Gemini for a short plain-English summary. Returns None if it is not available."""
+    api_key = os.environ.get("GEMINI_API_KEY")
+    if not api_key:
+        return None
+
+    prompt = (
+        "You are helping a small online shop owner. Below are price and stock changes "
+        f"spotted at a competitor store ({store_url}). Write a short summary in simple "
+        "English, 3 to 5 sentences. Say what changed, whether prices went up or down, "
+        "and give one practical suggestion for the owner. Do not use headings or bullet points.\n\n"
+        + "\n".join(_change_lines(changes))
+    )
+    try:
+        response = requests.post(
+            GEMINI_URL,
+            headers={"x-goog-api-key": api_key, "Content-Type": "application/json"},
+            json={"contents": [{"role": "user", "parts": [{"text": prompt}]}]},
+            timeout=60,
+        )
+        response.raise_for_status()
+        parts = response.json()["candidates"][0]["content"]["parts"]
+        text = "".join(p.get("text", "") for p in parts).strip()
+        return text or None
+    except Exception as exc:
+        print(f"[WARNING] Gemini summary failed: {exc}")
+        return None
+
 
 def send_change_alert(changes: list[dict], store_url: str) -> bool:
-    """Sends one email listing all changes. Returns False if email is not configured."""
+    """Sends one email with a summary and all changes. Returns False if email is not configured."""
     smtp_host = os.environ.get("SMTP_HOST", "smtp.gmail.com")
     smtp_port = int(os.environ.get("SMTP_PORT", "587"))
     smtp_user = os.environ.get("SMTP_USER")
@@ -17,9 +55,12 @@ def send_change_alert(changes: list[dict], store_url: str) -> bool:
         print("Email alert skipped: SMTP_USER, SMTP_PASSWORD or ALERT_TO is not set.")
         return False
 
-    lines = [f"{len(changes)} change(s) found at {store_url}:", ""]
-    for c in changes:
-        lines.append(f"- {c['product']} / {c['variant']}: {c['old']} -> {c['new']}")
+    lines = []
+    summary = summarize_changes(changes, store_url)
+    if summary:
+        lines += [summary, ""]
+    lines += [f"{len(changes)} change(s) found at {store_url}:", ""]
+    lines += _change_lines(changes)
     lines += ["", "This is an automatic message from RetailPilot Price Intelligence."]
 
     msg = EmailMessage()

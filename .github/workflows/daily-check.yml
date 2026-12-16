@@ -23,3 +23,4 @@ jobs:
           SMTP_USER: ${{ secrets.SMTP_USER }}
           SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
           ALERT_TO: ${{ secrets.ALERT_TO }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
