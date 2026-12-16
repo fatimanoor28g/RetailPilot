@@ -11,6 +11,7 @@ from collector.shopify_admin import fetch_all_products
 from collector.sync import sync_competitor
 from db.models import Competitor
 from db.session import SessionLocal, init_db
+from notifier import send_change_alert
 
 
 def main() -> None:
@@ -45,6 +46,13 @@ def main() -> None:
     print(f"{base_url}: {len(products)} products checked, {len(changes)} change(s)")
     for c in changes:
         print(f"  - {c['product']} / {c['variant']}: {c['old']} -> {c['new']}")
+
+    if changes:
+        try:
+            if send_change_alert(changes, base_url):
+                print("Email alert sent.")
+        except Exception as exc:
+            print(f"[WARNING] Email alert could not be sent: {exc}")
 
 
 if __name__ == "__main__":
