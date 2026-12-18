@@ -23,7 +23,7 @@ def log(message: str) -> None:
 
 
 def run_check() -> None:
-    log("Check shuru hua")
+    log("Check started")
     env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
     result = subprocess.run(
         [sys.executable, str(CHECK_SCRIPT)],
@@ -35,8 +35,8 @@ def run_check() -> None:
         env=env,
     )
     output = (result.stdout + result.stderr).strip()
-    log(output if output else "(koi output nahi aaya)")
-    log(f"Check khatam, exit code {result.returncode}")
+    log(output if output else "(no output)")
+    log(f"Check finished, exit code {result.returncode}")
 
 
 def main() -> None:
@@ -44,18 +44,20 @@ def main() -> None:
         run_check()
         return
 
-    scheduler = BlockingScheduler()
+    from apscheduler.schedulers.blocking import BlockingScheduler as Scheduler
+
+    scheduler = Scheduler()
     scheduler.add_job(
         run_check,
         CronTrigger(hour=RUN_HOUR, minute=RUN_MINUTE),
         misfire_grace_time=3600,
         coalesce=True,
     )
-    log(f"Scheduler chal gaya. Roz {RUN_HOUR:02d}:{RUN_MINUTE:02d} par check hoga. Band karne ke liye Ctrl+C.")
+    log(f"Scheduler started. Check runs daily at {RUN_HOUR:02d}:{RUN_MINUTE:02d}. Press Ctrl+C to stop.")
     try:
         scheduler.start()
     except (KeyboardInterrupt, SystemExit):
-        log("Scheduler band kar diya gaya.")
+        log("Scheduler stopped.")
 
 
 if __name__ == "__main__":

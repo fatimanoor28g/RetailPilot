@@ -26,7 +26,7 @@ def _get_with_retry(url: str, params: dict) -> requests.Response:
         wait = _wait_seconds(response, attempt)
         print(f"  429 Too Many Requests: {wait} second wait (try {attempt}/{MAX_RETRIES})")
         time.sleep(wait)
-    raise RuntimeError("Store ne baar baar 429 diya. Thori der baad dobara try karein.")
+    raise RuntimeError("The store kept returning 429 Too Many Requests. Try again after a while.")
 
 
 def fetch_all_products(base_url: str) -> list[dict]:

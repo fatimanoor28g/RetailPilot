@@ -70,9 +70,9 @@ def make_store_changes():
     shoe_size_9["price"] = "110.00"
     hoodie_l = PRODUCTS[1]["variants"][1]
     hoodie_l["available"] = False
-    print("Store mein changes kiye gaye:")
+    print("Changes made to the store:")
     print("  - Fake Runner Shoes size 9: price 120.00 -> 110.00")
-    print("  - Fake Hoodie size L: ab out of stock")
+    print("  - Fake Hoodie size L: now out of stock")
 
 
 def clear_old_test_data():
@@ -95,14 +95,14 @@ def main():
     server = HTTPServer(("127.0.0.1", PORT), FakeStoreHandler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
-        print("=== Test 1: pehla check (baseline, 0 change expected) ===")
+        print("=== Test 1: first check (baseline, 0 changes expected) ===")
         run_check()
 
         print()
         make_store_changes()
         print()
 
-        print("=== Test 2: dobara check (changes dikhne chahiye) ===")
+        print("=== Test 2: second check (changes expected) ===")
         run_check()
     finally:
         server.shutdown()

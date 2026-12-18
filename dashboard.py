@@ -80,7 +80,7 @@ def main() -> None:
     st.title("RetailPilot: Price Intelligence")
     df = load_snapshots()
     if df.empty:
-        st.info("Abhi koi data nahi hai. Pehle run_own_store.py chalayein.")
+        st.info("No data yet. Run run_own_store.py first.")
         return
 
     changes = find_changes(df)
@@ -94,9 +94,9 @@ def main() -> None:
     col3.metric("Changes found", len(changes))
     col4.metric("Reorder warnings", len(reorder))
 
-    st.subheader(f"Reorder list ({REORDER_THRESHOLD} ya us se kam stock)")
+    st.subheader(f"Reorder list ({REORDER_THRESHOLD} units or fewer)")
     if reorder.empty:
-        st.write("Abhi koi item reorder ki list mein nahi hai.")
+        st.write("No items are at or below the reorder threshold.")
     else:
         st.dataframe(pd.DataFrame({
             "Product / variant": reorder["label"],
@@ -106,12 +106,12 @@ def main() -> None:
 
     st.subheader("Recent changes")
     if changes.empty:
-        st.write("Abhi tak koi change nahi mila.")
+        st.write("No changes detected yet.")
     else:
         st.dataframe(changes, hide_index=True)
 
     st.subheader("Price history")
-    selected = st.selectbox("Product choose karein", sorted(df["label"].unique()))
+    selected = st.selectbox("Choose a product", sorted(df["label"].unique()))
     history = df[df["label"] == selected].set_index("captured_at")["price"]
     st.line_chart(history)
 

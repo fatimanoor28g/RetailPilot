@@ -110,7 +110,7 @@ def fetch_all_products(shop: str, client_id: str, client_secret: str) -> list[di
             timeout=TIMEOUT_SECONDS,
         )
         if response.status_code == 429:
-            raise RuntimeError("Shopify ne rate limit lagaya hai. Thori der baad dobara try karein.")
+            raise RuntimeError("Shopify rate limit reached. Try again after a while.")
         response.raise_for_status()
 
         body = response.json()
