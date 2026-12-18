@@ -1,3 +1,9 @@
+import os
+
+import streamlit as st
+
+if "DATABASE_URL" in st.secrets:
+    os.environ["DATABASE_URL"] = st.secrets["DATABASE_URL"]
 import pandas as pd
 import streamlit as st
 from dotenv import load_dotenv
