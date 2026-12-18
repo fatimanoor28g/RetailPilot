@@ -20,6 +20,7 @@ query Products($cursor: String) {
       id
       title
       handle
+      isGiftCard
       variants(first: 20) {
         nodes {
           id
@@ -70,11 +71,14 @@ def _numeric_id(gid: str) -> int:
 
 def _to_feed_shape(node: dict) -> dict:
     """Converts a GraphQL product into the shape sync.py expects."""
+    gift_card = bool(node.get("isGiftCard"))
     variants = []
     for v in node["variants"]["nodes"]:
         tracked = (v.get("inventoryItem") or {}).get("tracked", True)
-        quantity = v.get("inventoryQuantity") if tracked else None
-        available = (not tracked) or v.get("inventoryPolicy") == "CONTINUE" or (quantity or 0) > 0
+        raw_qty = v.get("inventoryQuantity") or 0
+        available = (not tracked) or v.get("inventoryPolicy") == "CONTINUE" or raw_qty > 0
+        # Gift cards and untracked items are not physical stock, so they get no quantity.
+        quantity = None if (gift_card or not tracked) else raw_qty
         variants.append({
             "id": _numeric_id(v["id"]),
             "title": v["title"],
