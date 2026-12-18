@@ -8,10 +8,12 @@ load_dotenv()
 from sqlalchemy import select
 
 from collector.shopify_admin import fetch_all_products
-from collector.sync import sync_competitor
+from collector.sync import find_low_stock, sync_competitor
 from db.models import Competitor
 from db.session import SessionLocal, init_db
-from notifier import send_change_alert
+from notifier import send_change_alert, send_low_stock_alert
+
+REORDER_THRESHOLD = int(os.environ.get("REORDER_THRESHOLD", "5"))
 
 
 def main() -> None:
@@ -40,6 +42,7 @@ def main() -> None:
             session.add(competitor)
             session.flush()
 
+        low_stock = find_low_stock(session, competitor, products, REORDER_THRESHOLD)
         changes = sync_competitor(session, competitor, products)
         session.commit()
 
@@ -53,6 +56,16 @@ def main() -> None:
                 print("Email alert sent.")
         except Exception as exc:
             print(f"[WARNING] Email alert could not be sent: {exc}")
+
+    if low_stock:
+        print(f"{len(low_stock)} variant(s) at or below {REORDER_THRESHOLD} units:")
+        for item in low_stock:
+            print(f"  - {item['product']} / {item['variant']}: {item['quantity']} left")
+        try:
+            if send_low_stock_alert(low_stock, base_url, REORDER_THRESHOLD):
+                print("Reorder alert sent.")
+        except Exception as exc:
+            print(f"[WARNING] Reorder alert could not be sent: {exc}")
 
 
 if __name__ == "__main__":

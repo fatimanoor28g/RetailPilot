@@ -54,6 +54,45 @@ def _last_snapshot(session: Session, variant: Variant) -> PriceSnapshot | None:
     )
 
 
+def _find_variant(session: Session, competitor: Competitor, item: dict, v: dict) -> Variant | None:
+    product = session.scalar(
+        select(Product).where(
+            Product.competitor_id == competitor.id,
+            Product.handle == item["handle"],
+        )
+    )
+    if product is None:
+        return None
+    return session.scalar(
+        select(Variant).where(
+            Variant.product_id == product.id,
+            Variant.shopify_variant_id == v["id"],
+        )
+    )
+
+
+def find_low_stock(session: Session, competitor: Competitor, products: list[dict], threshold: int) -> list[dict]:
+    """Returns variants that just dropped to or below the threshold.
+
+    Call this BEFORE sync_competitor, so the last saved snapshot is the previous state.
+    """
+    low = []
+    for item in products:
+        for v in item.get("variants", []):
+            quantity = v.get("quantity")
+            if quantity is None or quantity > threshold:
+                continue
+            variant = _find_variant(session, competitor, item, v)
+            previous = _last_snapshot(session, variant) if variant is not None else None
+            if previous is None or previous.quantity is None or previous.quantity > threshold:
+                low.append({
+                    "product": item["title"],
+                    "variant": v.get("title") or "Default Title",
+                    "quantity": quantity,
+                })
+    return low
+
+
 def sync_competitor(session: Session, competitor: Competitor, products: list[dict]) -> list[dict]:
     """Saves a new snapshot for every variant and returns the real changes found."""
     changes = []
@@ -84,6 +123,7 @@ def sync_competitor(session: Session, competitor: Competitor, products: list[dic
                     price=price,
                     compare_at_price=compare_at,
                     available=available,
+                    quantity=v.get("quantity"),
                 )
             )
     return changes

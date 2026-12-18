@@ -1,13 +1,12 @@
 import os
 
-import streamlit as st
-
-if "DATABASE_URL" in st.secrets:
-    os.environ["DATABASE_URL"] = st.secrets["DATABASE_URL"]
 import pandas as pd
 import streamlit as st
 from dotenv import load_dotenv
 from sqlalchemy import select
+
+if "DATABASE_URL" in st.secrets:
+    os.environ["DATABASE_URL"] = st.secrets["DATABASE_URL"]
 
 load_dotenv()
 
@@ -16,6 +15,7 @@ from db.session import SessionLocal  # noqa: E402
 
 TIMEZONE = "Asia/Karachi"
 STOCK_TEXT = {True: "In stock", False: "Out of stock"}
+REORDER_THRESHOLD = int(os.environ.get("REORDER_THRESHOLD", "5"))
 
 st.set_page_config(page_title="RetailPilot Price Intelligence", layout="wide")
 
@@ -31,6 +31,7 @@ def load_snapshots() -> pd.DataFrame:
                 Variant.id,
                 PriceSnapshot.price,
                 PriceSnapshot.available,
+                PriceSnapshot.quantity,
                 PriceSnapshot.captured_at,
             )
             .select_from(Competitor)
@@ -42,11 +43,15 @@ def load_snapshots() -> pd.DataFrame:
 
     df = pd.DataFrame(
         rows,
-        columns=["store", "product", "variant", "variant_id", "price", "available", "captured_at"],
+        columns=[
+            "store", "product", "variant", "variant_id",
+            "price", "available", "quantity", "captured_at",
+        ],
     )
     if df.empty:
         return df
     df["price"] = df["price"].astype(float)
+    df["quantity"] = pd.to_numeric(df["quantity"], errors="coerce")
     df["captured_at"] = df["captured_at"].dt.tz_convert(TIMEZONE)
     df["label"] = df["product"] + " / " + df["variant"]
     return df
@@ -79,12 +84,25 @@ def main() -> None:
         return
 
     changes = find_changes(df)
+    latest = df.sort_values("captured_at").groupby("variant_id").tail(1).sort_values("label")
+    reorder = latest[latest["quantity"].notna() & (latest["quantity"] <= REORDER_THRESHOLD)]
     last_check = df["captured_at"].max().strftime("%d %b %Y, %H:%M")
 
-    col1, col2, col3 = st.columns(3)
+    col1, col2, col3, col4 = st.columns(4)
     col1.metric("Variants tracked", int(df["variant_id"].nunique()))
     col2.metric("Last check (PKT)", last_check)
     col3.metric("Changes found", len(changes))
+    col4.metric("Reorder warnings", len(reorder))
+
+    st.subheader(f"Reorder list ({REORDER_THRESHOLD} ya us se kam stock)")
+    if reorder.empty:
+        st.write("Abhi koi item reorder ki list mein nahi hai.")
+    else:
+        st.dataframe(pd.DataFrame({
+            "Product / variant": reorder["label"],
+            "Quantity left": reorder["quantity"].astype(int),
+            "Last checked": reorder["captured_at"].dt.strftime("%d %b %Y, %H:%M"),
+        }), hide_index=True)
 
     st.subheader("Recent changes")
     if changes.empty:
@@ -98,11 +116,11 @@ def main() -> None:
     st.line_chart(history)
 
     st.subheader("Current status")
-    latest = df.sort_values("captured_at").groupby("variant_id").tail(1).sort_values("label")
     status = pd.DataFrame({
         "Product / variant": latest["label"],
         "Price": latest["price"],
         "Stock": latest["available"].map(STOCK_TEXT),
+        "Quantity": latest["quantity"].map(lambda q: "Not tracked" if pd.isna(q) else str(int(q))),
         "Last checked": latest["captured_at"].dt.strftime("%d %b %Y, %H:%M"),
     })
     st.dataframe(status, hide_index=True)

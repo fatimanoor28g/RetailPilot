@@ -69,18 +69,19 @@ def _numeric_id(gid: str) -> int:
 
 
 def _to_feed_shape(node: dict) -> dict:
-    """Converts a GraphQL product into the same shape the public feed uses, so sync.py works unchanged."""
+    """Converts a GraphQL product into the shape sync.py expects."""
     variants = []
     for v in node["variants"]["nodes"]:
         tracked = (v.get("inventoryItem") or {}).get("tracked", True)
-        quantity = v.get("inventoryQuantity") or 0
-        available = (not tracked) or v.get("inventoryPolicy") == "CONTINUE" or quantity > 0
+        quantity = v.get("inventoryQuantity") if tracked else None
+        available = (not tracked) or v.get("inventoryPolicy") == "CONTINUE" or (quantity or 0) > 0
         variants.append({
             "id": _numeric_id(v["id"]),
             "title": v["title"],
             "price": v["price"],
             "compare_at_price": v.get("compareAtPrice"),
             "available": available,
+            "quantity": quantity,
         })
     return {
         "id": _numeric_id(node["id"]),

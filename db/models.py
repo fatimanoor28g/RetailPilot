@@ -7,6 +7,7 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Index,
+    Integer,
     Numeric,
     String,
     UniqueConstraint,
@@ -37,7 +38,7 @@ class Competitor(Base):
 
 
 class Product(Base):
-    """A product from a competitor's public /products.json feed."""
+    """A product from a store's product list."""
 
     __tablename__ = "products"
     __table_args__ = (UniqueConstraint("competitor_id", "handle"),)
@@ -79,7 +80,7 @@ class Variant(Base):
 
 
 class PriceSnapshot(Base):
-    """One row per check. Comparing with the previous row shows the price change."""
+    """One row per check. Comparing with the previous row shows the change."""
 
     __tablename__ = "price_history"
     __table_args__ = (
@@ -95,6 +96,7 @@ class PriceSnapshot(Base):
         Numeric(12, 2), nullable=True
     )
     available: Mapped[bool] = mapped_column(Boolean)
+    quantity: Mapped[int | None] = mapped_column(Integer, nullable=True)
     captured_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
