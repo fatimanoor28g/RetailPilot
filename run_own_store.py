@@ -7,7 +7,7 @@ load_dotenv()
 
 from sqlalchemy import select
 
-from collector.shopify_admin import fetch_all_products
+from collector.shopify_admin import fetch_all_products, fetch_recent_sales
 from collector.stock_sales import apply_sales, estimate_sales_from_stock_drops, reorder_suggestion
 from collector.sync import find_low_stock, sync_competitor
 from db.models import Competitor
@@ -34,6 +34,12 @@ def main() -> None:
         print(f"[ERROR] {base_url}: {exc}")
         sys.exit(1)
 
+    orders_sales = None
+    try:
+        orders_sales = fetch_recent_sales(shop, client_id, client_secret)
+    except Exception as exc:
+        print(f"[WARNING] Orders data not available, using stock-drop estimate: {exc}")
+
     with SessionLocal() as session:
         competitor = session.scalar(
             select(Competitor).where(Competitor.base_url == base_url)
@@ -45,12 +51,19 @@ def main() -> None:
 
         low_stock = find_low_stock(session, competitor, products, REORDER_THRESHOLD)
         changes = sync_competitor(session, competitor, products)
-        sales = estimate_sales_from_stock_drops(session, competitor)
+
+        if orders_sales is not None:
+            sales = orders_sales
+            source = "orders"
+        else:
+            sales = estimate_sales_from_stock_drops(session, competitor)
+            source = "stock drops"
+
         apply_sales(session, competitor, sales)
         session.commit()
 
     print(f"{base_url}: {len(products)} products checked, {len(changes)} change(s)")
-    print(f"Sales estimate: {len(sales)} variant(s) had stock drops in the last 30 days")
+    print(f"Sales source: {source}, {len(sales)} variant(s) with sales in the last 30 days")
     for c in changes:
         print(f"  - {c['product']} / {c['variant']}: {c['old']} -> {c['new']}")
 
@@ -66,7 +79,7 @@ def main() -> None:
             units = sales.get(item["shopify_variant_id"], 0)
             _, suggested = reorder_suggestion(item["quantity"], units)
             if suggested is None:
-                item["note"] = "not enough stock history yet"
+                item["note"] = "not enough sales data yet"
             else:
                 item["note"] = f"suggested order: {suggested}"
 
