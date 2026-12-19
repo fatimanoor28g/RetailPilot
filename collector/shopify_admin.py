@@ -126,3 +126,71 @@ def fetch_all_products(shop: str, client_id: str, client_secret: str) -> list[di
         time.sleep(PAGE_DELAY_SECONDS)
 
     return products
+
+ORDERS_QUERY = """
+query RecentOrders($cursor: String, $search: String) {
+  orders(first: 10, after: $cursor, query: $search) {
+    pageInfo {
+      hasNextPage
+      endCursor
+    }
+    nodes {
+      cancelledAt
+      lineItems(first: 20) {
+        nodes {
+          quantity
+          variant {
+            id
+          }
+        }
+      }
+    }
+  }
+}
+"""
+
+
+def fetch_recent_sales(shop: str, client_id: str, client_secret: str, days: int = 30) -> dict[int, int]:
+    """Returns units sold per Shopify variant ID in the last `days` days. Cancelled orders are skipped."""
+    from datetime import datetime, timedelta, timezone
+
+    since = (datetime.now(timezone.utc) - timedelta(days=days)).strftime("%Y-%m-%d")
+    search = f"created_at:>={since}"
+    token = get_access_token(shop, client_id, client_secret)
+    url = f"https://{shop}.myshopify.com/admin/api/{API_VERSION}/graphql.json"
+    headers = {"X-Shopify-Access-Token": token, "Content-Type": "application/json"}
+
+    sales: dict[int, int] = {}
+    cursor = None
+    while True:
+        response = requests.post(
+            url,
+            json={"query": ORDERS_QUERY, "variables": {"cursor": cursor, "search": search}},
+            headers=headers,
+            timeout=TIMEOUT_SECONDS,
+        )
+        if response.status_code == 429:
+            raise RuntimeError("Shopify rate limit reached. Try again after a while.")
+        response.raise_for_status()
+
+        body = response.json()
+        if body.get("errors"):
+            raise RuntimeError(f"GraphQL error: {body['errors']}")
+
+        page = body["data"]["orders"]
+        for order in page["nodes"]:
+            if order.get("cancelledAt"):
+                continue
+            for item in order["lineItems"]["nodes"]:
+                variant = item.get("variant")
+                if not variant:
+                    continue
+                variant_id = _numeric_id(variant["id"])
+                sales[variant_id] = sales.get(variant_id, 0) + int(item["quantity"])
+
+        if not page["pageInfo"]["hasNextPage"]:
+            break
+        cursor = page["pageInfo"]["endCursor"]
+        time.sleep(PAGE_DELAY_SECONDS)
+
+    return sales

@@ -15,6 +15,5 @@ def init_db() -> None:
     # Creates missing tables, then adds newer columns to tables that already exist.
     Base.metadata.create_all(engine)
     with engine.begin() as conn:
-        conn.execute(
-            text("ALTER TABLE price_history ADD COLUMN IF NOT EXISTS quantity INTEGER")
-        )
+        conn.execute(text("ALTER TABLE price_history ADD COLUMN IF NOT EXISTS quantity INTEGER"))
+        conn.execute(text("ALTER TABLE variants ADD COLUMN IF NOT EXISTS units_sold_30d INTEGER"))

@@ -61,7 +61,7 @@ class Product(Base):
 
 
 class Variant(Base):
-    """Shopify sets prices per variant, so price tracking happens at this level."""
+    """Shopify sets prices per variant, so tracking happens at this level."""
 
     __tablename__ = "variants"
     __table_args__ = (UniqueConstraint("product_id", "shopify_variant_id"),)
@@ -72,6 +72,7 @@ class Variant(Base):
     )
     shopify_variant_id: Mapped[int] = mapped_column(BigInteger)
     title: Mapped[str] = mapped_column(String(300))
+    units_sold_30d: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
     product: Mapped[Product] = relationship(back_populates="variants")
     snapshots: Mapped[list["PriceSnapshot"]] = relationship(

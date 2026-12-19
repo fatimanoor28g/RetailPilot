@@ -91,7 +91,7 @@ def send_low_stock_alert(items: list[dict], store_url: str, threshold: int) -> b
 
     lines = [f"{len(items)} variant(s) at or below {threshold} units at {store_url}:", ""]
     for item in items:
-        lines.append(f"- {item['product']} / {item['variant']}: {item['quantity']} left")
+        lines.append(f"- {item['product']} / {item['variant']}: {item['quantity']} left, {item['note']}")
     lines += ["", "Consider reordering these items soon.", "", "This is an automatic message from RetailPilot Inventory Reorder."]
 
     msg = EmailMessage()

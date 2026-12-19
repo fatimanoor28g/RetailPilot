@@ -7,8 +7,8 @@ load_dotenv()
 
 from sqlalchemy import select
 
-from collector.shopify_admin import fetch_all_products
-from collector.sync import find_low_stock, sync_competitor
+from collector.shopify_admin import fetch_all_products, fetch_recent_sales
+from collector.sync import apply_sales, find_low_stock, reorder_suggestion, sync_competitor
 from db.models import Competitor
 from db.session import SessionLocal, init_db
 from notifier import send_change_alert, send_low_stock_alert
@@ -33,6 +33,13 @@ def main() -> None:
         print(f"[ERROR] {base_url}: {exc}")
         sys.exit(1)
 
+    sales = None
+    try:
+        sales = fetch_recent_sales(shop, client_id, client_secret)
+        print(f"Sales data: {len(sales)} variant(s) sold in the last 30 days")
+    except Exception as exc:
+        print(f"[WARNING] Sales data could not be fetched: {exc}")
+
     with SessionLocal() as session:
         competitor = session.scalar(
             select(Competitor).where(Competitor.base_url == base_url)
@@ -44,6 +51,8 @@ def main() -> None:
 
         low_stock = find_low_stock(session, competitor, products, REORDER_THRESHOLD)
         changes = sync_competitor(session, competitor, products)
+        if sales is not None:
+            apply_sales(session, competitor, sales)
         session.commit()
 
     print(f"{base_url}: {len(products)} products checked, {len(changes)} change(s)")
@@ -58,9 +67,17 @@ def main() -> None:
             print(f"[WARNING] Email alert could not be sent: {exc}")
 
     if low_stock:
+        for item in low_stock:
+            units = None if sales is None else sales.get(item["shopify_variant_id"], 0)
+            _, suggested = reorder_suggestion(item["quantity"], units)
+            if suggested is None:
+                item["note"] = "no sales data in the last 30 days"
+            else:
+                item["note"] = f"suggested order: {suggested}"
+
         print(f"{len(low_stock)} variant(s) at or below {REORDER_THRESHOLD} units:")
         for item in low_stock:
-            print(f"  - {item['product']} / {item['variant']}: {item['quantity']} left")
+            print(f"  - {item['product']} / {item['variant']}: {item['quantity']} left, {item['note']}")
         try:
             if send_low_stock_alert(low_stock, base_url, REORDER_THRESHOLD):
                 print("Reorder alert sent.")

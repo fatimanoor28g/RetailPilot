@@ -10,6 +10,7 @@ if "DATABASE_URL" in st.secrets:
 
 load_dotenv()
 
+from collector.sync import LEAD_TIME_DAYS, SAFETY_DAYS, reorder_suggestion  # noqa: E402
 from db.models import Competitor, PriceSnapshot, Product, Variant  # noqa: E402
 from db.session import SessionLocal  # noqa: E402
 
@@ -32,6 +33,7 @@ def load_snapshots() -> pd.DataFrame:
                 PriceSnapshot.price,
                 PriceSnapshot.available,
                 PriceSnapshot.quantity,
+                Variant.units_sold_30d,
                 PriceSnapshot.captured_at,
             )
             .select_from(Competitor)
@@ -45,13 +47,14 @@ def load_snapshots() -> pd.DataFrame:
         rows,
         columns=[
             "store", "product", "variant", "variant_id",
-            "price", "available", "quantity", "captured_at",
+            "price", "available", "quantity", "units", "captured_at",
         ],
     )
     if df.empty:
         return df
     df["price"] = df["price"].astype(float)
     df["quantity"] = pd.to_numeric(df["quantity"], errors="coerce")
+    df["units"] = pd.to_numeric(df["units"], errors="coerce")
     df["captured_at"] = df["captured_at"].dt.tz_convert(TIMEZONE)
     df["label"] = df["product"] + " / " + df["variant"]
     return df
@@ -76,6 +79,16 @@ def find_changes(df: pd.DataFrame) -> pd.DataFrame:
     })
 
 
+def fmt_int(value) -> str:
+    return "-" if pd.isna(value) else str(int(value))
+
+
+def suggestion_for(row) -> tuple:
+    units = None if pd.isna(row["units"]) else int(row["units"])
+    quantity = None if pd.isna(row["quantity"]) else int(row["quantity"])
+    return reorder_suggestion(quantity, units)
+
+
 def main() -> None:
     st.title("RetailPilot: Price Intelligence")
     df = load_snapshots()
@@ -84,7 +97,11 @@ def main() -> None:
         return
 
     changes = find_changes(df)
-    latest = df.sort_values("captured_at").groupby("variant_id").tail(1).sort_values("label")
+    latest = df.sort_values("captured_at").groupby("variant_id").tail(1).sort_values("label").copy()
+    pairs = [suggestion_for(row) for _, row in latest.iterrows()]
+    latest["days_left"] = [p[0] for p in pairs]
+    latest["suggested"] = [p[1] for p in pairs]
+
     reorder = latest[latest["quantity"].notna() & (latest["quantity"] <= REORDER_THRESHOLD)]
     last_check = df["captured_at"].max().strftime("%d %b %Y, %H:%M")
 
@@ -95,12 +112,21 @@ def main() -> None:
     col4.metric("Reorder warnings", len(reorder))
 
     st.subheader(f"Reorder list ({REORDER_THRESHOLD} units or fewer)")
+    st.caption(
+        f"Suggested order covers {LEAD_TIME_DAYS} days of lead time plus "
+        f"{SAFETY_DAYS} days of safety stock, based on the last 30 days of sales."
+    )
     if reorder.empty:
         st.write("No items are at or below the reorder threshold.")
     else:
         st.dataframe(pd.DataFrame({
             "Product / variant": reorder["label"],
             "Quantity left": reorder["quantity"].astype(int),
+            "Units sold (30 days)": reorder["units"].map(fmt_int),
+            "Days left": reorder["days_left"].map(lambda d: "-" if pd.isna(d) else str(d)),
+            "Suggested order": reorder["suggested"].map(
+                lambda s: "No sales yet" if pd.isna(s) else str(int(s))
+            ),
             "Last checked": reorder["captured_at"].dt.strftime("%d %b %Y, %H:%M"),
         }), hide_index=True)
 
@@ -121,6 +147,7 @@ def main() -> None:
         "Price": latest["price"],
         "Stock": latest["available"].map(STOCK_TEXT),
         "Quantity": latest["quantity"].map(lambda q: "Not tracked" if pd.isna(q) else str(int(q))),
+        "Units sold (30 days)": latest["units"].map(fmt_int),
         "Last checked": latest["captured_at"].dt.strftime("%d %b %Y, %H:%M"),
     })
     st.dataframe(status, hide_index=True)
