@@ -120,3 +120,18 @@ class ListingSuggestion(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
+
+class ReturnSuggestion(Base):
+    """Recommendation for a customer return request. The owner decides in Shopify."""
+
+    __tablename__ = "return_suggestions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    shopify_return_id: Mapped[int] = mapped_column(BigInteger, unique=True)
+    return_name: Mapped[str] = mapped_column(String(100))
+    order_name: Mapped[str] = mapped_column(String(100))
+    recommendation: Mapped[str] = mapped_column(String(20))
+    reason: Mapped[str] = mapped_column(String(500))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
