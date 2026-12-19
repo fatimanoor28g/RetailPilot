@@ -7,7 +7,7 @@ load_dotenv()
 
 from collector.listing import fetch_listings, update_suggestions
 from db.session import SessionLocal, init_db
-from notifier import send_listing_digest
+from listing_mail import send_listing_email
 
 LISTING_LIMIT = int(os.environ.get("LISTING_LIMIT", "5"))
 
@@ -30,19 +30,23 @@ def main() -> None:
         sys.exit(1)
 
     with SessionLocal() as session:
-        results = update_suggestions(session, items, LISTING_LIMIT)
+        ready, needs = update_suggestions(session, items, LISTING_LIMIT)
         session.commit()
 
-    print(f"{base_url}: {len(items)} active product(s) checked, {len(results)} new suggestion(s)")
-    for r in results:
+    print(
+        f"{base_url}: {len(items)} active product(s) checked, "
+        f"{len(ready)} new suggestion(s), {len(needs)} need a description"
+    )
+    for r in ready:
         print(f"  - {r['current_title']} -> {r['title']}")
+    for r in needs:
+        print(f"  - {r['current_title']}: description missing")
 
-    if results:
-        try:
-            if send_listing_digest(results, base_url):
-                print("Listing email sent.")
-        except Exception as exc:
-            print(f"[WARNING] Listing email could not be sent: {exc}")
+    try:
+        if send_listing_email(ready, needs, base_url):
+            print("Listing email sent.")
+    except Exception as exc:
+        print(f"[WARNING] Listing email could not be sent: {exc}")
 
 
 if __name__ == "__main__":
