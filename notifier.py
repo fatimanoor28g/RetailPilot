@@ -105,3 +105,44 @@ def send_low_stock_alert(items: list[dict], store_url: str, threshold: int) -> b
         server.login(smtp_user, smtp_password)
         server.send_message(msg)
     return True
+
+def send_listing_digest(items: list[dict], store_url: str) -> bool:
+    """Emails new listing suggestions. Returns False if email is not configured."""
+    smtp_host = os.environ.get("SMTP_HOST", "smtp.gmail.com")
+    smtp_port = int(os.environ.get("SMTP_PORT", "587"))
+    smtp_user = os.environ.get("SMTP_USER")
+    smtp_password = os.environ.get("SMTP_PASSWORD")
+    alert_to = os.environ.get("ALERT_TO") or smtp_user
+
+    if not items:
+        return False
+    if not (smtp_user and smtp_password and alert_to):
+        print("Listing email skipped: SMTP settings are missing.")
+        return False
+
+    lines = [
+        f"{len(items)} new listing suggestion(s) for {store_url}.",
+        "Nothing is changed in Shopify automatically. Copy the ones you like yourself.",
+        "",
+    ]
+    for item in items:
+        lines += [
+            f"Product: {item['current_title']}",
+            f"  Suggested title: {item['title']}",
+            f"  Suggested description: {item['description']}",
+            f"  Why: {item['notes']}",
+            "",
+        ]
+    lines.append("This is an automatic message from RetailPilot Listing Optimizer.")
+
+    msg = EmailMessage()
+    msg["Subject"] = f"[RetailPilot] {len(items)} listing suggestion(s)"
+    msg["From"] = smtp_user
+    msg["To"] = alert_to
+    msg.set_content("\n".join(lines))
+
+    with smtplib.SMTP(smtp_host, smtp_port, timeout=30) as server:
+        server.starttls()
+        server.login(smtp_user, smtp_password)
+        server.send_message(msg)
+    return True

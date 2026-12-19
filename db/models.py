@@ -103,3 +103,20 @@ class PriceSnapshot(Base):
     )
 
     variant: Mapped[Variant] = relationship(back_populates="snapshots")
+
+class ListingSuggestion(Base):
+    """Gemini-generated listing suggestion for one of our own products."""
+
+    __tablename__ = "listing_suggestions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    shopify_product_id: Mapped[int] = mapped_column(BigInteger, unique=True)
+    handle: Mapped[str] = mapped_column(String(300))
+    current_title: Mapped[str] = mapped_column(String(500))
+    suggested_title: Mapped[str] = mapped_column(String(500))
+    suggested_description: Mapped[str] = mapped_column(String(2000))
+    notes: Mapped[str] = mapped_column(String(2000))
+    source_hash: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )

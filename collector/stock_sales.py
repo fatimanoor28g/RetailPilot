@@ -59,7 +59,7 @@ def reorder_suggestion(quantity: int | None, units_sold: int | None) -> tuple:
     if quantity is None or not units_sold:
         return None, None
     daily = units_sold / SALES_WINDOW_DAYS
-    days_left = round(quantity / daily, 1)
+    days_left = 0.0 if quantity <= 0 else round(quantity / daily, 1)
     target = daily * (LEAD_TIME_DAYS + SAFETY_DAYS)
     suggested = max(0, math.ceil(target - quantity))
     return days_left, suggested
