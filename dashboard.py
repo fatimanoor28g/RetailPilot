@@ -10,7 +10,7 @@ if "DATABASE_URL" in st.secrets:
 
 load_dotenv()
 
-from collector.sync import LEAD_TIME_DAYS, SAFETY_DAYS, reorder_suggestion  # noqa: E402
+from collector.stock_sales import LEAD_TIME_DAYS, SAFETY_DAYS, reorder_suggestion  # noqa: E402
 from db.models import Competitor, PriceSnapshot, Product, Variant  # noqa: E402
 from db.session import SessionLocal  # noqa: E402
 
