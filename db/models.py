@@ -135,3 +135,18 @@ class ReturnSuggestion(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
+
+class AbandonedCheckout(Base):
+    """Owner view of an abandoned checkout. No customer name, email, phone or address is stored."""
+
+    __tablename__ = "abandoned_checkouts"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    shopify_checkout_id: Mapped[int] = mapped_column(BigInteger, unique=True)
+    name: Mapped[str] = mapped_column(String(100))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    total: Mapped[Decimal] = mapped_column(Numeric(12, 2))
+    currency: Mapped[str] = mapped_column(String(10))
+    items_summary: Mapped[str] = mapped_column(String(500))
+    status: Mapped[str] = mapped_column(String(20))
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
