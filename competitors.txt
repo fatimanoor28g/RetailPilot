@@ -1,3 +1,4 @@
 # One competitor store per line. Example:
 # https://example-store.com
 https://juicebeauty.com
+https://katesomerville.com
