@@ -1,4 +1,5 @@
 import os
+from datetime import datetime, timezone
 
 import pandas as pd
 import streamlit as st
@@ -104,6 +105,12 @@ def main() -> None:
 
     reorder = latest[latest["quantity"].notna() & (latest["quantity"] <= REORDER_THRESHOLD)]
     last_check = df["captured_at"].max().strftime("%d %b %Y, %H:%M")
+    hours_old = (datetime.now(timezone.utc) - df["captured_at"].max().to_pydatetime()).total_seconds() / 3600
+    if hours_old > 36:
+        st.warning(
+            f"The last successful check was {hours_old:.0f} hours ago. "
+            "The daily run may have failed. Check the Actions tab on GitHub."
+        )
 
     col1, col2, col3, col4 = st.columns(4)
     col1.metric("Variants tracked", int(df["variant_id"].nunique()))
