@@ -1,22 +1,10 @@
-import os
-import smtplib
-from email.message import EmailMessage
-
 from collector.listing import status_text
+from mailer import send_email
 
 
 def send_listing_email(ready: list[dict], needs: list[dict], store_url: str) -> bool:
     """Emails new suggestions and products that need a description. Returns False if nothing to send."""
-    smtp_host = os.environ.get("SMTP_HOST", "smtp.gmail.com")
-    smtp_port = int(os.environ.get("SMTP_PORT", "587"))
-    smtp_user = os.environ.get("SMTP_USER")
-    smtp_password = os.environ.get("SMTP_PASSWORD")
-    alert_to = os.environ.get("ALERT_TO") or smtp_user
-
     if not (ready or needs):
-        return False
-    if not (smtp_user and smtp_password and alert_to):
-        print("Listing email skipped: SMTP settings are missing.")
         return False
 
     lines = [
@@ -53,15 +41,4 @@ def send_listing_email(ready: list[dict], needs: list[dict], store_url: str) -> 
         parts.append(f"{len(ready)} listing suggestion(s)")
     if needs:
         parts.append(f"{len(needs)} need a description")
-
-    msg = EmailMessage()
-    msg["Subject"] = "[RetailPilot] " + ", ".join(parts)
-    msg["From"] = smtp_user
-    msg["To"] = alert_to
-    msg.set_content("\n".join(lines))
-
-    with smtplib.SMTP(smtp_host, smtp_port, timeout=30) as server:
-        server.starttls()
-        server.login(smtp_user, smtp_password)
-        server.send_message(msg)
-    return True
+    return send_email("[RetailPilot] " + ", ".join(parts), "\n".join(lines))

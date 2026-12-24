@@ -1,20 +1,9 @@
-import os
-import smtplib
-from email.message import EmailMessage
+from mailer import send_email
 
 
 def send_return_digest(items: list[dict], store_url: str) -> bool:
-    """Emails recommendations for new return requests. Returns False if email is not configured."""
-    smtp_host = os.environ.get("SMTP_HOST", "smtp.gmail.com")
-    smtp_port = int(os.environ.get("SMTP_PORT", "587"))
-    smtp_user = os.environ.get("SMTP_USER")
-    smtp_password = os.environ.get("SMTP_PASSWORD")
-    alert_to = os.environ.get("ALERT_TO") or smtp_user
-
+    """Emails recommendations for new return requests. Returns False if nothing to send."""
     if not items:
-        return False
-    if not (smtp_user and smtp_password and alert_to):
-        print("Return email skipped: SMTP settings are missing.")
         return False
 
     lines = [
@@ -32,15 +21,4 @@ def send_return_digest(items: list[dict], store_url: str) -> bool:
             "",
         ]
     lines.append("This is an automatic message from RetailPilot Return Handler.")
-
-    msg = EmailMessage()
-    msg["Subject"] = f"[RetailPilot] {len(items)} return request(s)"
-    msg["From"] = smtp_user
-    msg["To"] = alert_to
-    msg.set_content("\n".join(lines))
-
-    with smtplib.SMTP(smtp_host, smtp_port, timeout=30) as server:
-        server.starttls()
-        server.login(smtp_user, smtp_password)
-        server.send_message(msg)
-    return True
+    return send_email(f"[RetailPilot] {len(items)} return request(s)", "\n".join(lines))
