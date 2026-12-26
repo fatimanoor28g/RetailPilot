@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RetailPilot</title>
+<style>
+  body { font-family: Arial, sans-serif; background: #FAF6EE; color: #3B2418; margin: 0; padding: 24px; }
+  h1 { color: #6F4E37; margin-bottom: 4px; }
+  h2 { color: #6F4E37; margin-top: 28px; border-bottom: 1px solid #C8A27A; padding-bottom: 4px; }
+  .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin-top: 12px; }
+  input { padding: 8px; border: 1px solid #C8A27A; border-radius: 6px; min-width: 240px; }
+  button { background: #6F4E37; color: #FFF9F0; border: 0; padding: 9px 18px; border-radius: 6px; cursor: pointer; }
+  .cards { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 12px; }
+  .card { background: #FFFDF8; border: 1px solid #C8A27A; border-radius: 8px; padding: 12px 16px; min-width: 160px; }
+  .card b { display: block; font-size: 22px; color: #6F4E37; margin-top: 4px; }
+  table { border-collapse: collapse; width: 100%; background: #FFFDF8; margin-top: 8px; font-size: 14px; }
+  th { background: #6F4E37; color: #FFF9F0; text-align: left; padding: 8px; }
+  td { border-bottom: 1px solid #E6D9C4; padding: 8px; vertical-align: top; }
+  .msg { color: #8B5E3C; margin-top: 10px; min-height: 20px; }
+</style>
+</head>
+<body>
+<h1>RetailPilot</h1>
+<div class="row">
+  <input id="store" value="retailpilot.myshopify.com" placeholder="Store domain">
+  <input id="token" type="password" placeholder="API key">
+  <button id="load">Load</button>
+</div>
+<div id="status" class="msg"></div>
+
+<h2>Overview</h2>
+<div id="overview" class="cards"></div>
+<h2>Reorder list</h2>
+<div id="reorder"></div>
+<h2>Competitors</h2>
+<div id="competitors"></div>
+<h2>Recent competitor changes</h2>
+<div id="changes"></div>
+<h2>Return recommendations</h2>
+<div id="returns"></div>
+<h2>Abandoned checkouts (owner view)</h2>
+<div id="checkouts"></div>
+<h2>Listing suggestions</h2>
+<div id="listings"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+
+function esc(v) {
+  return String(v ?? "-").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+function table(headers, rows) {
+  if (!rows.length) return "<p>No data.</p>";
+  return "<table><tr>" + headers.map(h => `<th>${esc(h)}</th>`).join("") + "</tr>" +
+    rows.map(r => "<tr>" + r.map(c => `<td>${esc(c)}</td>`).join("") + "</tr>").join("") +
+    "</table>";
+}
+
+async function get(path) {
+  const res = await fetch(path, { headers: { "X-API-Key": $("token").value.trim() } });
+  if (res.status === 401) throw new Error("API key is wrong");
+  if (!res.ok) throw new Error(`${path} returned HTTP ${res.status}`);
+  return res.json();
+}
+
+async function load() {
+  const store = $("store").value.trim();
+  sessionStorage.setItem("token", $("token").value);
+  $("status").textContent = "Loading...";
+  try {
+    const p = `/api/stores/${encodeURIComponent(store)}`;
+    const [ov, re, co, rt, ck, ls] = await Promise.all([
+      get(`${p}/overview`), get(`${p}/reorder`), get(`${p}/competitors`),
+      get(`${p}/returns`), get(`${p}/checkouts`), get(`${p}/listings`),
+    ]);
+
+    $("overview").innerHTML = [
+      ["Variants tracked", ov.variants_tracked],
+      ["Last check", ov.last_check ? ov.last_check.replace("T", " ").slice(0, 16) : "-"],
+      ["Reorder warnings", ov.reorder_warnings],
+      ["Changes (7 days)", ov.changes_last_7_days],
+    ].map(([k, v]) => `<div class="card">${esc(k)}<b>${esc(v)}</b></div>`).join("");
+
+    $("reorder").innerHTML = table(
+      ["Product / variant", "Quantity left", "Units sold (30 days)", "Days left", "Suggested order"],
+      re.items.map(i => [`${i.product} / ${i.variant}`, i.quantity_left, i.units_sold_30d, i.days_left, i.suggested_order ?? "No sales yet"])
+    );
+
+    $("competitors").innerHTML = table(
+      ["Competitor", "Variants tracked", "Last check"],
+      co.competitors.map(c => [c.name, c.variants_tracked, c.last_check])
+    );
+
+    $("changes").innerHTML = table(
+      ["Time", "Competitor", "Product / variant", "Old price", "New price"],
+      co.recent_changes.map(c => [c.time, c.competitor, `${c.product} / ${c.variant}`, c.old_price, c.new_price])
+    );
+
+    $("returns").innerHTML = rt.note ? `<p>${esc(rt.note)}</p>` : table(
+      ["Return", "Order", "Recommendation", "Reason"],
+      rt.items.map(r => [r.return, r.order, r.recommendation, r.reason])
+    );
+
+    $("checkouts").innerHTML = ck.note ? `<p>${esc(ck.note)}</p>` :
+      `<p>Open: ${esc(ck.open_count)} | Open value: ${esc(ck.open_value)}</p>` + table(
+        ["Checkout", "Total", "Items", "Status", "Created"],
+        ck.items.map(c => [c.checkout, `${c.total} ${c.currency}`, c.items, c.status, c.created_at])
+      );
+
+    $("listings").innerHTML = ls.note ? `<p>${esc(ls.note)}</p>` : table(
+      ["Current title", "Suggested title", "Suggested description", "Why"],
+      ls.items.map(l => [l.current_title, l.suggested_title, l.suggested_description, l.why])
+    );
+
+    $("status").textContent = "Loaded at " + new Date().toLocaleString();
+  } catch (e) {
+    $("status").textContent = "Error: " + e.message;
+  }
+}
+
+$("load").addEventListener("click", load);
+$("token").value = sessionStorage.getItem("token") || "";
+</script>
+</body>
+</html>
