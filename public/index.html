@@ -41,6 +41,10 @@
   button:hover { background: #8B5E3C; }
   input:focus { outline: 2px solid #C8A27A; border-color: #6F4E37; }
   .msg { font-size: 14px; }
+  body { max-width: 1100px; margin: 0 auto; }
+  h2 { background: #FFFDF8; border: 1px solid #E6D9C4; border-left: 4px solid #6F4E37; border-radius: 8px; padding: 10px 14px; margin: 22px 0 10px; }
+  #overview, #reorder, #competitors, #changes, #returns, #checkouts, #listings { background: #FFFDF8; border: 1px solid #E6D9C4; border-radius: 10px; padding: 12px; margin-bottom: 8px; overflow-x: auto; }
+  #overview:empty::before, #reorder:empty::before, #competitors:empty::before, #changes:empty::before, #returns:empty::before, #checkouts:empty::before, #listings:empty::before { content: "Press Load to see this section."; color: #8B5E3C; font-style: italic; }
 </style>
 </head>
 <body>
