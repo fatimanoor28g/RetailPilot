@@ -5,7 +5,7 @@ from sqlalchemy.orm import sessionmaker
 
 from db.models import Base
 
-DATABASE_URL = os.environ["DATABASE_URL"]
+DATABASE_URL = os.environ["DATABASE_URL"].strip().strip('"').strip("'").split("DATABASE_URL=")[-1].strip().strip('"')
 
 engine = create_engine(DATABASE_URL, pool_pre_ping=True)
 SessionLocal = sessionmaker(bind=engine, expire_on_commit=False)
