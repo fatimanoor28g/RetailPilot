@@ -1,15 +1,22 @@
 import base64
 import hashlib
 import hmac
+import json
 import os
 
-from fastapi import APIRouter, Header, HTTPException, Request
+from fastapi import APIRouter, Depends, Header, HTTPException, Request
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from api.deps import get_session
+from config import OWN_STORE_DOMAIN
+from db.models import WebhookEvent
 
 router = APIRouter(prefix="/api/webhooks", tags=["webhooks"])
 
 
 def verify_shopify_hmac(body: bytes, header: str | None, secret: str) -> bool:
-    """Shopify signs each webhook body with the app secret, sent as base64 HMAC-SHA256."""
+    """Shopify signs the raw body with the app's client secret (base64 HMAC-SHA256)."""
     if not header or not secret:
         return False
     digest = hmac.new(secret.encode(), body, hashlib.sha256).digest()
@@ -17,15 +24,41 @@ def verify_shopify_hmac(body: bytes, header: str | None, secret: str) -> bool:
     return hmac.compare_digest(expected, header)
 
 
+def _resource_id(body: bytes) -> int | None:
+    """Only the numeric id is kept. The rest of the payload is never stored."""
+    try:
+        value = json.loads(body).get("id")
+    except (ValueError, AttributeError):
+        return None
+    return value if isinstance(value, int) else None
+
+
 @router.post("/shopify")
 async def shopify_webhook(
     request: Request,
+    session: Session = Depends(get_session),
     x_shopify_hmac_sha256: str | None = Header(default=None),
     x_shopify_topic: str | None = Header(default=None),
+    x_shopify_shop_domain: str | None = Header(default=None),
+    x_shopify_event_id: str | None = Header(default=None),
+    x_shopify_webhook_id: str | None = Header(default=None),
 ):
     secret = os.environ.get("SHOPIFY_CLIENT_SECRET", "")
     body = await request.body()
     if not verify_shopify_hmac(body, x_shopify_hmac_sha256, secret):
         raise HTTPException(status_code=401, detail="Invalid webhook signature")
-    # Verified. Processing into the database is added in the next step.
-    return {"received": True, "topic": x_shopify_topic}
+    if x_shopify_shop_domain != OWN_STORE_DOMAIN:
+        raise HTTPException(status_code=403, detail="Webhook is not for this store")
+
+    event_id = x_shopify_event_id or x_shopify_webhook_id or hashlib.sha256(body).hexdigest()
+    topic = (x_shopify_topic or "unknown")[:80]
+    duplicate = session.scalar(select(WebhookEvent.id).where(WebhookEvent.event_id == event_id)) is not None
+    if not duplicate:
+        session.add(WebhookEvent(
+            event_id=event_id,
+            topic=topic,
+            shop_domain=OWN_STORE_DOMAIN,
+            resource_id=_resource_id(body),
+        ))
+        session.commit()
+    return {"received": True, "topic": topic, "duplicate": duplicate}

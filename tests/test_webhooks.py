@@ -8,11 +8,17 @@ os.environ.setdefault("DATABASE_URL", "sqlite://")
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
+from sqlalchemy import create_engine, func, select  # noqa: E402
+from sqlalchemy.orm import sessionmaker  # noqa: E402
+from sqlalchemy.pool import StaticPool  # noqa: E402
 
+from api.deps import get_session  # noqa: E402
 from api.main import app  # noqa: E402
+from config import OWN_STORE_DOMAIN  # noqa: E402
+from db.models import Base, WebhookEvent  # noqa: E402
 
 SECRET = "test-secret"
-client = TestClient(app)
+URL = "/api/webhooks/shopify"
 
 
 def sign(body: bytes, secret: str = SECRET) -> str:
@@ -20,34 +26,75 @@ def sign(body: bytes, secret: str = SECRET) -> str:
     return base64.b64encode(digest).decode()
 
 
-@pytest.fixture(autouse=True)
-def secret_env(monkeypatch):
+def headers(body: bytes, *, secret=SECRET, shop=OWN_STORE_DOMAIN, event="evt-1", topic="orders/create"):
+    return {
+        "X-Shopify-Hmac-Sha256": sign(body, secret),
+        "X-Shopify-Shop-Domain": shop,
+        "X-Shopify-Event-Id": event,
+        "X-Shopify-Topic": topic,
+    }
+
+
+@pytest.fixture
+def env(monkeypatch):
     monkeypatch.setenv("SHOPIFY_CLIENT_SECRET", SECRET)
+    engine = create_engine("sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
+    Base.metadata.create_all(engine)
+    make_session = sessionmaker(bind=engine, expire_on_commit=False)
+
+    def override():
+        with make_session() as session:
+            yield session
+
+    app.dependency_overrides[get_session] = override
+    yield TestClient(app), make_session
+    app.dependency_overrides.clear()
 
 
-def test_unsigned_request_is_rejected():
-    r = client.post("/api/webhooks/shopify", content=b"{}")
-    assert r.status_code == 401
+def test_unsigned_is_rejected(env):
+    client, _ = env
+    assert client.post(URL, content=b"{}").status_code == 401
 
 
-def test_wrong_signature_is_rejected():
+def test_wrong_secret_is_rejected(env):
+    client, _ = env
     body = b'{"id": 1}'
-    r = client.post("/api/webhooks/shopify", content=body,
-                    headers={"X-Shopify-Hmac-Sha256": sign(body, "other-secret")})
-    assert r.status_code == 401
+    assert client.post(URL, content=body, headers=headers(body, secret="other")).status_code == 401
 
 
-def test_valid_signature_is_accepted():
-    body = json.dumps({"id": 1}).encode()
-    r = client.post("/api/webhooks/shopify", content=body,
-                    headers={"X-Shopify-Hmac-Sha256": sign(body), "X-Shopify-Topic": "orders/create"})
+def test_other_store_is_rejected(env):
+    client, _ = env
+    body = b'{"id": 1}'
+    r = client.post(URL, content=body, headers=headers(body, shop="someone-else.myshopify.com"))
+    assert r.status_code == 403
+
+
+def test_valid_event_is_stored_without_customer_data(env):
+    client, make_session = env
+    body = json.dumps({"id": 4501, "email": "customer@example.com"}).encode()
+    r = client.post(URL, content=body, headers=headers(body))
     assert r.status_code == 200
-    assert r.json() == {"received": True, "topic": "orders/create"}
+    assert r.json()["duplicate"] is False
+    with make_session() as s:
+        row = s.scalars(select(WebhookEvent)).one()
+        assert row.topic == "orders/create"
+        assert row.resource_id == 4501
+        assert row.shop_domain == OWN_STORE_DOMAIN
+    assert not hasattr(WebhookEvent, "email")
 
 
-def test_missing_secret_rejects_everything(monkeypatch):
+def test_same_event_twice_is_stored_once(env):
+    client, make_session = env
+    body = b'{"id": 7}'
+    client.post(URL, content=body, headers=headers(body, event="evt-dup"))
+    r = client.post(URL, content=body, headers=headers(body, event="evt-dup"))
+    assert r.json()["duplicate"] is True
+    with make_session() as s:
+        assert s.scalar(select(func.count()).select_from(WebhookEvent)) == 1
+
+
+def test_missing_secret_rejects_everything(env, monkeypatch):
+    client, _ = env
     monkeypatch.delenv("SHOPIFY_CLIENT_SECRET", raising=False)
     body = b"{}"
-    r = client.post("/api/webhooks/shopify", content=body,
-                    headers={"X-Shopify-Hmac-Sha256": sign(body)})
-    assert r.status_code == 401
+    assert client.post(URL, content=body, headers=headers(body)).status_code == 401
