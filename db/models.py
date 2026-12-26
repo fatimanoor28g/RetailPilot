@@ -28,6 +28,7 @@ class Competitor(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(200))
     base_url: Mapped[str] = mapped_column(String(500), unique=True)
+    shop_id: Mapped[int | None] = mapped_column(ForeignKey("shops.id"), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
@@ -150,3 +151,15 @@ class AbandonedCheckout(Base):
     items_summary: Mapped[str] = mapped_column(String(500))
     status: Mapped[str] = mapped_column(String(20))
     last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+class Shop(Base):
+    """A store that owns tracked competitors. One row per store."""
+
+    __tablename__ = "shops"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    domain: Mapped[str] = mapped_column(String(200), unique=True)
+    name: Mapped[str] = mapped_column(String(200))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
