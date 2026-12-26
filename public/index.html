@@ -45,6 +45,17 @@
   h2 { background: #FFFDF8; border: 1px solid #E6D9C4; border-left: 4px solid #6F4E37; border-radius: 8px; padding: 10px 14px; margin: 22px 0 10px; }
   #overview, #reorder, #competitors, #changes, #returns, #checkouts, #listings { background: #FFFDF8; border: 1px solid #E6D9C4; border-radius: 10px; padding: 12px; margin-bottom: 8px; overflow-x: auto; }
   #overview:empty::before, #reorder:empty::before, #competitors:empty::before, #changes:empty::before, #returns:empty::before, #checkouts:empty::before, #listings:empty::before { content: "Press Load to see this section."; color: #8B5E3C; font-style: italic; }
+  h1 { font-family: Georgia, "Times New Roman", serif; background: linear-gradient(135deg, #6F4E37, #8B5E3C); color: #FFF9F0; padding: 18px 22px; border-radius: 12px; margin: 0 0 16px; box-shadow: 0 4px 12px rgba(111, 78, 55, 0.25); }
+  h2 { font-family: Georgia, "Times New Roman", serif; }
+  #status { display: inline-block; background: #EFE2CE; color: #6F4E37; padding: 6px 14px; border-radius: 20px; font-size: 13px; }
+  .card { border-left: 4px solid #C8A27A; border-radius: 10px; min-width: 180px; transition: transform 0.15s ease; }
+  .card:hover { transform: translateY(-2px); }
+  .card b { font-size: 28px; font-family: Georgia, "Times New Roman", serif; }
+  #overview { background: transparent; border: none; padding: 0; }
+  thead th, tr:first-child th { position: sticky; top: 0; }
+  tr:hover td { background: #F1E8DA; }
+  table { border: 1px solid #E6D9C4; }
+  .row input:focus { box-shadow: 0 0 0 3px rgba(200, 162, 122, 0.35); }
 </style>
 </head>
 <body>
