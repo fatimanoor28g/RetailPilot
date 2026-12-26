@@ -1,0 +1,27 @@
+# Not needed by the API function on Vercel
+tests/
+alembic/
+alembic.ini
+.github/
+pages/
+dashboard.py
+run_*.py
+notifier.py
+mailer.py
+listing_mail.py
+return_mail.py
+checkout_mail.py
+clean_demo.py
+competitors.txt
+requirements.txt
+docker-compose.yml
+*.md
+
+# Secrets and local files never go to Vercel
+.env
+.env.*
+venv/
+.venv/
+logs/
+__pycache__/
+.pytest_cache/
