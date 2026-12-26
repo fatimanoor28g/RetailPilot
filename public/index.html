@@ -18,6 +18,17 @@
   th { background: #6F4E37; color: #FFF9F0; text-align: left; padding: 8px; }
   td { border-bottom: 1px solid #E6D9C4; padding: 8px; vertical-align: top; }
   .msg { color: #8B5E3C; margin-top: 10px; min-height: 20px; }
+  #reorder, #competitors, #changes, #returns, #checkouts, #listings { overflow-x: auto; }
+  @media (max-width: 640px) {
+    body { padding: 14px; }
+    h1 { font-size: 22px; }
+    h2 { font-size: 17px; }
+    .row input { min-width: 0; width: 100%; box-sizing: border-box; }
+    .row button { width: 100%; }
+    .card { min-width: 0; flex: 1 1 140px; }
+    table { font-size: 13px; }
+    th, td { padding: 6px; }
+  }
 </style>
 </head>
 <body>
