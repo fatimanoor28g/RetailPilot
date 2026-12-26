@@ -1,3 +1,4 @@
+import os
 import sys
 from pathlib import Path
 
@@ -9,7 +10,7 @@ from sqlalchemy import select
 
 from collector.shopify_feed import fetch_all_products
 from collector.sync import sync_competitor
-from db.models import Competitor
+from db.models import Competitor, Shop
 from db.session import SessionLocal, init_db
 from notifier import send_change_alert
 
@@ -23,6 +24,20 @@ def load_competitors() -> list[str]:
         if line and not line.startswith("#"):
             urls.append(line.rstrip("/"))
     return urls
+
+
+def own_shop_domain() -> str:
+    shop = os.environ.get("SHOPIFY_SHOP", "retailpilot")
+    return f"{shop}.myshopify.com"
+
+
+def get_or_create_shop(session, domain: str) -> Shop:
+    shop = session.scalar(select(Shop).where(Shop.domain == domain))
+    if shop is None:
+        shop = Shop(domain=domain, name=f"{domain} (own store)")
+        session.add(shop)
+        session.flush()
+    return shop
 
 
 def main() -> None:
@@ -40,17 +55,24 @@ def main() -> None:
             continue
 
         with SessionLocal() as session:
+            shop = get_or_create_shop(session, own_shop_domain())
             competitor = session.scalar(
                 select(Competitor).where(Competitor.base_url == base_url)
             )
             if competitor is None:
-                competitor = Competitor(name=base_url.split("//")[-1], base_url=base_url)
+                competitor = Competitor(
+                    name=base_url.split("//")[-1],
+                    base_url=base_url,
+                    shop_id=shop.id,
+                )
                 session.add(competitor)
                 session.flush()
+            elif competitor.shop_id is None:
+                competitor.shop_id = shop.id
             changes = sync_competitor(session, competitor, products)
             session.commit()
 
-        print(f"{base_url}: {len(products)} products checked, {len(changes)} change(s)")
+        print(f"{base_url}: {len(products)} products checked, {len(changes)} change(s), store {shop.domain}")
         for c in changes:
             print(f"  - {c['product']} / {c['variant']}: {c['old']} -> {c['new']}")
 

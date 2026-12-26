@@ -17,6 +17,7 @@ jobs:
       - run: python run_competitors.py
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          SHOPIFY_SHOP: ${{ secrets.SHOPIFY_SHOP }}
           SMTP_USER: ${{ secrets.SMTP_USER }}
           SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
           ALERT_TO: ${{ secrets.ALERT_TO }}
