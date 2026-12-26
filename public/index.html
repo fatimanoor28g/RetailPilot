@@ -56,6 +56,11 @@
   tr:hover td { background: #F1E8DA; }
   table { border: 1px solid #E6D9C4; }
   .row input:focus { box-shadow: 0 0 0 3px rgba(200, 162, 122, 0.35); }
+  #status:empty { display: none; }
+  #status:not(:empty) { margin-top: 12px; }
+  h2 { font-size: 22px; font-weight: 600; }
+  h2 + div:empty::before, div:empty::before { text-align: center; display: block; padding: 14px 0; }
+  .hint { text-align: center; }
 </style>
 </head>
 <body>
