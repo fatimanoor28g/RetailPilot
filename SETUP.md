@@ -45,7 +45,7 @@ Edit `competitors.txt`, one store per line, for example `https://competitor-stor
 
 1. Deploy `dashboard.py` on Streamlit Community Cloud.
 2. In the app secrets, add `DATABASE_URL` in TOML format, on one line.
-3. Open `dashboard.py` and check the constant `OWN_STORE_NAME`. It must match the own store name used by this copy. Change it if the store name is different.
+3. Optional: if the own store name should differ from the default, add `OWN_STORE_NAME` to the app secrets. No code change is needed.
 4. Set the app to private (Settings > Sharing) with the owner's email.
 
 ## 8. Check that it works

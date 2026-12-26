@@ -20,7 +20,7 @@ from db.models import (
 
 router = APIRouter(prefix="/api/stores/{domain}", tags=["stores"])
 
-REORDER_THRESHOLD = int(os.environ.get("REORDER_THRESHOLD", "5"))
+from config import OWN_STORE_DOMAIN, REORDER_THRESHOLD
 CHANGE_WINDOW_DAYS = 7
 CHECKOUT_WINDOW_DAYS = 7
 MAX_ITEMS = 100
@@ -52,8 +52,8 @@ def _competitor_list(session: Session, shop: Shop, own_id):
 
 def _is_collected_store(shop: Shop) -> bool:
     """Returns, checkouts and listings have no shop_id yet, so they belong to the own store only."""
-    own = os.environ.get("SHOPIFY_SHOP", "retailpilot")
-    return shop.domain == f"{own}.myshopify.com"
+    own = OWN_STORE_DOMAIN
+    return shop.domain == own
 
 
 def _latest_rows(session: Session, competitor_ids: list[int]):

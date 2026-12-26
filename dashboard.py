@@ -8,6 +8,8 @@ from sqlalchemy import select
 
 if "DATABASE_URL" in st.secrets:
     os.environ["DATABASE_URL"] = st.secrets["DATABASE_URL"]
+    if "OWN_STORE_NAME" in st.secrets:
+        os.environ["OWN_STORE_NAME"] = st.secrets["OWN_STORE_NAME"]
 
 load_dotenv()
 
@@ -16,9 +18,9 @@ from db.models import Competitor, PriceSnapshot, Product, Variant  # noqa: E402
 from db.session import SessionLocal  # noqa: E402
 
 TIMEZONE = "Asia/Karachi"
-OWN_STORE_NAME = "RetailPilot (own store)"
+from config import OWN_STORE_NAME, REORDER_THRESHOLD  # noqa: E402
 STOCK_TEXT = {True: "In stock", False: "Out of stock"}
-REORDER_THRESHOLD = int(os.environ.get("REORDER_THRESHOLD", "5"))
+
 STALE_HOURS = 36
 
 st.set_page_config(page_title="RetailPilot Price Intelligence", layout="wide")
