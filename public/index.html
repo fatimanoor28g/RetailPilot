@@ -5,87 +5,79 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>RetailPilot</title>
 <style>
-  body { font-family: Arial, sans-serif; background: #FAF6EE; color: #3B2418; margin: 0; padding: 24px; }
-  h1 { color: #6F4E37; margin-bottom: 4px; }
-  h2 { color: #6F4E37; margin-top: 28px; border-bottom: 1px solid #C8A27A; padding-bottom: 4px; }
-  .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin-top: 12px; }
-  input { padding: 8px; border: 1px solid #C8A27A; border-radius: 6px; min-width: 240px; }
-  button { background: #6F4E37; color: #FFF9F0; border: 0; padding: 9px 18px; border-radius: 6px; cursor: pointer; }
-  .cards { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 12px; }
-  .card { background: #FFFDF8; border: 1px solid #C8A27A; border-radius: 8px; padding: 12px 16px; min-width: 160px; }
-  .card b { display: block; font-size: 22px; color: #6F4E37; margin-top: 4px; }
-  table { border-collapse: collapse; width: 100%; background: #FFFDF8; margin-top: 8px; font-size: 14px; }
+  *, *::before, *::after { box-sizing: border-box; }
+  html { background: #FAF6EE; }
+  body { margin: 0; padding: 24px; font-family: system-ui, -apple-system, "Segoe UI", Arial, sans-serif; color: #3B2418; line-height: 1.45; background: #FAF6EE; }
+  .wrap { max-width: 1100px; margin: 0 auto; }
+
+  .hero { background: linear-gradient(135deg, #6F4E37, #8B5E3C); color: #FFF9F0; padding: 18px 22px; border-radius: 12px; box-shadow: 0 4px 12px rgba(111, 78, 55, 0.25); }
+  .hero h1 { margin: 0; font-family: Georgia, "Times New Roman", serif; font-size: 28px; letter-spacing: 0.3px; }
+
+  .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin-top: 14px; }
+  input { padding: 9px 10px; border: 1px solid #C8A27A; border-radius: 6px; min-width: 220px; flex: 1 1 220px; background: #FFFDF8; color: #3B2418; font-size: 15px; }
+  input:focus { outline: none; border-color: #6F4E37; box-shadow: 0 0 0 3px rgba(200, 162, 122, 0.35); }
+  button { background: #6F4E37; color: #FFF9F0; border: 0; padding: 10px 20px; border-radius: 6px; cursor: pointer; font-size: 15px; }
+  button:hover { background: #8B5E3C; }
+
+  #status { margin-top: 12px; font-size: 14px; color: #8B5E3C; }
+  #status:empty { display: none; }
+
+  .section-title { font-family: Georgia, "Times New Roman", serif; font-size: 21px; font-weight: 600; color: #6F4E37; background: #FFFDF8; border: 1px solid #E6D9C4; border-left: 4px solid #6F4E37; border-radius: 8px; padding: 10px 14px; margin: 22px 0 10px; }
+
+  .panel { background: #FFFDF8; border: 1px solid #E6D9C4; border-radius: 10px; padding: 12px; overflow-x: auto; }
+  .panel:empty::before { content: "Press Load to see this section."; display: block; text-align: center; color: #8B5E3C; font-style: italic; padding: 14px 0; }
+
+  .cards { display: flex; gap: 12px; flex-wrap: wrap; background: none; border: none; padding: 0; }
+  .card { background: #FFFDF8; border: 1px solid #E6D9C4; border-left: 4px solid #C8A27A; border-radius: 10px; padding: 12px 16px; flex: 1 1 170px; box-shadow: 0 2px 6px rgba(111, 78, 55, 0.08); }
+  .card b { display: block; font-size: 26px; font-family: Georgia, "Times New Roman", serif; color: #6F4E37; margin-top: 4px; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 14px; background: #FFFDF8; }
   th { background: #6F4E37; color: #FFF9F0; text-align: left; padding: 8px; }
   td { border-bottom: 1px solid #E6D9C4; padding: 8px; vertical-align: top; }
-  .msg { color: #8B5E3C; margin-top: 10px; min-height: 20px; }
-  #reorder, #competitors, #changes, #returns, #checkouts, #listings { overflow-x: auto; }
+  tr:nth-child(even) td { background: #F7F0E4; }
+  tr:hover td { background: #F1E8DA; }
+
   @media (max-width: 640px) {
     body { padding: 14px; }
-    h1 { font-size: 22px; }
-    h2 { font-size: 17px; }
-    .row input { min-width: 0; width: 100%; box-sizing: border-box; }
-    .row button { width: 100%; }
-    .card { min-width: 0; flex: 1 1 140px; }
+    .hero h1 { font-size: 22px; }
+    .row input, .row button { width: 100%; flex: 1 1 100%; }
+    .section-title { font-size: 18px; }
     table { font-size: 13px; }
     th, td { padding: 6px; }
   }
-  body { font-family: system-ui, -apple-system, "Segoe UI", Arial, sans-serif; line-height: 1.45; }
-  h1 { letter-spacing: 0.3px; }
-  h2 { font-weight: 600; }
-  .card { box-shadow: 0 2px 6px rgba(111, 78, 55, 0.08); border-radius: 10px; }
-  .card b { font-size: 24px; }
-  table { border-radius: 8px; overflow: hidden; box-shadow: 0 2px 6px rgba(111, 78, 55, 0.08); }
-  tr:nth-child(even) td { background: #F7F0E4; }
-  td { font-size: 14px; }
-  button { transition: background 0.15s ease; }
-  button:hover { background: #8B5E3C; }
-  input:focus { outline: 2px solid #C8A27A; border-color: #6F4E37; }
-  .msg { font-size: 14px; }
-  body { max-width: 1100px; margin: 0 auto; }
-  h2 { background: #FFFDF8; border: 1px solid #E6D9C4; border-left: 4px solid #6F4E37; border-radius: 8px; padding: 10px 14px; margin: 22px 0 10px; }
-  #overview, #reorder, #competitors, #changes, #returns, #checkouts, #listings { background: #FFFDF8; border: 1px solid #E6D9C4; border-radius: 10px; padding: 12px; margin-bottom: 8px; overflow-x: auto; }
-  #overview:empty::before, #reorder:empty::before, #competitors:empty::before, #changes:empty::before, #returns:empty::before, #checkouts:empty::before, #listings:empty::before { content: "Press Load to see this section."; color: #8B5E3C; font-style: italic; }
-  h1 { font-family: Georgia, "Times New Roman", serif; background: linear-gradient(135deg, #6F4E37, #8B5E3C); color: #FFF9F0; padding: 18px 22px; border-radius: 12px; margin: 0 0 16px; box-shadow: 0 4px 12px rgba(111, 78, 55, 0.25); }
-  h2 { font-family: Georgia, "Times New Roman", serif; }
-  #status { display: inline-block; background: #EFE2CE; color: #6F4E37; padding: 6px 14px; border-radius: 20px; font-size: 13px; }
-  .card { border-left: 4px solid #C8A27A; border-radius: 10px; min-width: 180px; transition: transform 0.15s ease; }
-  .card:hover { transform: translateY(-2px); }
-  .card b { font-size: 28px; font-family: Georgia, "Times New Roman", serif; }
-  #overview { background: transparent; border: none; padding: 0; }
-  thead th, tr:first-child th { position: sticky; top: 0; }
-  tr:hover td { background: #F1E8DA; }
-  table { border: 1px solid #E6D9C4; }
-  .row input:focus { box-shadow: 0 0 0 3px rgba(200, 162, 122, 0.35); }
-  #status:empty { display: none; }
-  #status:not(:empty) { margin-top: 12px; }
-  h2 { font-size: 22px; font-weight: 600; }
-  h2 + div:empty::before, div:empty::before { text-align: center; display: block; padding: 14px 0; }
-  .hint { text-align: center; }
 </style>
 </head>
 <body>
-<h1>RetailPilot</h1>
-<div class="row">
-  <input id="store" value="retailpilot.myshopify.com" placeholder="Store domain">
-  <input id="token" type="password" placeholder="API key">
-  <button id="load">Load</button>
-</div>
-<div id="status" class="msg"></div>
+<div class="wrap">
+  <div class="hero"><h1>RetailPilot</h1></div>
+  <div class="row">
+    <input id="store" value="retailpilot.myshopify.com" placeholder="Store domain">
+    <input id="token" type="password" placeholder="API key">
+    <button id="load">Load</button>
+  </div>
+  <div id="status"></div>
 
-<h2>Overview</h2>
-<div id="overview" class="cards"></div>
-<h2>Reorder list</h2>
-<div id="reorder"></div>
-<h2>Competitors</h2>
-<div id="competitors"></div>
-<h2>Recent competitor changes</h2>
-<div id="changes"></div>
-<h2>Return recommendations</h2>
-<div id="returns"></div>
-<h2>Abandoned checkouts (owner view)</h2>
-<div id="checkouts"></div>
-<h2>Listing suggestions</h2>
-<div id="listings"></div>
+  <h2 class="section-title">Overview</h2>
+  <div id="overview" class="cards panel"></div>
+
+  <h2 class="section-title">Reorder list</h2>
+  <div id="reorder" class="panel"></div>
+
+  <h2 class="section-title">Competitors</h2>
+  <div id="competitors" class="panel"></div>
+
+  <h2 class="section-title">Recent competitor changes</h2>
+  <div id="changes" class="panel"></div>
+
+  <h2 class="section-title">Return recommendations</h2>
+  <div id="returns" class="panel"></div>
+
+  <h2 class="section-title">Abandoned checkouts (owner view)</h2>
+  <div id="checkouts" class="panel"></div>
+
+  <h2 class="section-title">Listing suggestions</h2>
+  <div id="listings" class="panel"></div>
+</div>
 
 <script>
 const $ = (id) => document.getElementById(id);
