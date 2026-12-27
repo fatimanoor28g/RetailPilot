@@ -1,3 +1,4 @@
+from sqlalchemy import Boolean, Integer
 from datetime import datetime
 from decimal import Decimal
 
@@ -175,3 +176,16 @@ class WebhookEvent(Base):
     shop_domain: Mapped[str] = mapped_column(String(200))
     resource_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+class OrderLine(Base):
+    """One line of an own-store order. Only ids, quantity and dates are kept, never customer data."""
+
+    __tablename__ = "order_lines"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    shopify_order_id: Mapped[int] = mapped_column(BigInteger, index=True)
+    shopify_line_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    shopify_variant_id: Mapped[int | None] = mapped_column(BigInteger, index=True, nullable=True)
+    quantity: Mapped[int] = mapped_column(Integer)
+    order_created_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    cancelled: Mapped[bool] = mapped_column(Boolean, default=False)

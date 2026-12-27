@@ -9,10 +9,13 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from api.deps import get_session
+from collector.sales_live import apply_order, refresh_units_sold
 from config import OWN_STORE_DOMAIN
 from db.models import WebhookEvent
 
 router = APIRouter(prefix="/api/webhooks", tags=["webhooks"])
+
+ORDER_TOPICS = {"orders/create", "orders/updated"}
 
 
 def verify_shopify_hmac(body: bytes, header: str | None, secret: str) -> bool:
@@ -24,13 +27,13 @@ def verify_shopify_hmac(body: bytes, header: str | None, secret: str) -> bool:
     return hmac.compare_digest(expected, header)
 
 
-def _resource_id(body: bytes) -> int | None:
-    """Only the numeric id is kept. The rest of the payload is never stored."""
+def _load(body: bytes) -> dict:
+    """The payload is read in memory only. Just the fields we need are saved."""
     try:
-        value = json.loads(body).get("id")
-    except (ValueError, AttributeError):
-        return None
-    return value if isinstance(value, int) else None
+        value = json.loads(body)
+    except ValueError:
+        return {}
+    return value if isinstance(value, dict) else {}
 
 
 @router.post("/shopify")
@@ -52,13 +55,19 @@ async def shopify_webhook(
 
     event_id = x_shopify_event_id or x_shopify_webhook_id or hashlib.sha256(body).hexdigest()
     topic = (x_shopify_topic or "unknown")[:80]
+    payload = _load(body)
+
     duplicate = session.scalar(select(WebhookEvent.id).where(WebhookEvent.event_id == event_id)) is not None
     if not duplicate:
+        resource_id = payload.get("id") if isinstance(payload.get("id"), int) else None
         session.add(WebhookEvent(
             event_id=event_id,
             topic=topic,
             shop_domain=OWN_STORE_DOMAIN,
-            resource_id=_resource_id(body),
+            resource_id=resource_id,
         ))
+        if topic in ORDER_TOPICS:
+            touched = apply_order(session, payload)
+            refresh_units_sold(session, touched)
         session.commit()
     return {"received": True, "topic": topic, "duplicate": duplicate}
