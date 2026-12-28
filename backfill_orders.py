@@ -29,6 +29,11 @@ query Orders($cursor: String, $search: String) {
       lineItems(first: 50) {
         nodes { id quantity variant { id } }
       }
+      refunds {
+        refundLineItems(first: 50) {
+          nodes { quantity lineItem { id } }
+        }
+      }
     }
   }
 }
@@ -44,11 +49,25 @@ def _to_payload(node: dict) -> dict:
             "quantity": li.get("quantity") or 0,
             "variant_id": _numeric_id(variant["id"]) if variant.get("id") else None,
         })
+
+    refunds = []
+    for refund in node.get("refunds") or []:
+        items = []
+        for rli in (refund.get("refundLineItems") or {}).get("nodes", []):
+            line = rli.get("lineItem") or {}
+            if line.get("id"):
+                items.append({
+                    "line_item_id": _numeric_id(line["id"]),
+                    "quantity": rli.get("quantity") or 0,
+                })
+        refunds.append({"refund_line_items": items})
+
     return {
         "id": _numeric_id(node["id"]),
         "created_at": node.get("createdAt"),
         "cancelled_at": node.get("cancelledAt"),
         "line_items": lines,
+        "refunds": refunds,
     }
 
 

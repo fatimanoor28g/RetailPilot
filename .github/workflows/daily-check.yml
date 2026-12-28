@@ -25,6 +25,13 @@ jobs:
           SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
           ALERT_TO: ${{ secrets.ALERT_TO }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      - name: Refresh sales from order lines (net of refunds)
+        run: python backfill_orders.py
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          SHOPIFY_SHOP: ${{ secrets.SHOPIFY_SHOP }}
+          SHOPIFY_CLIENT_ID: ${{ secrets.SHOPIFY_CLIENT_ID }}
+          SHOPIFY_CLIENT_SECRET: ${{ secrets.SHOPIFY_CLIENT_SECRET }}
       - run: python run_listing.py
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}

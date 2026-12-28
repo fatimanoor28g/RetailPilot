@@ -189,3 +189,4 @@ class OrderLine(Base):
     quantity: Mapped[int] = mapped_column(Integer)
     order_created_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     cancelled: Mapped[bool] = mapped_column(Boolean, default=False)
+    refunded_quantity: Mapped[int] = mapped_column(Integer, default=0, server_default="0")

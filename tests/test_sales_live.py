@@ -41,6 +41,7 @@ def make_order(order_id, lines, created=None, cancelled=None):
         "cancelled_at": cancelled.isoformat().replace("+00:00", "Z") if cancelled else None,
         "line_items": [{"id": order_id * 10 + i, "variant_id": VARIANT, "quantity": q}
                        for i, q in enumerate(lines)],
+        "refunds": [],
     }
 
 
@@ -80,6 +81,20 @@ def test_removed_line_is_subtracted(session):
     assert units(session) == 5
     record(session, make_order(4, [2]))
     assert units(session) == 2
+
+
+def test_partial_refund_reduces_units(session):
+    payload = make_order(6, [4])
+    payload["refunds"] = [{"refund_line_items": [{"line_item_id": 60, "quantity": 1}]}]
+    record(session, payload)
+    assert units(session) == 3
+
+
+def test_full_refund_brings_units_to_zero(session):
+    payload = make_order(7, [2])
+    payload["refunds"] = [{"refund_line_items": [{"line_item_id": 70, "quantity": 2}]}]
+    record(session, payload)
+    assert units(session) == 0
 
 
 def test_only_ids_and_quantities_are_stored(session):
