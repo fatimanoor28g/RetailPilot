@@ -9,6 +9,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from api.deps import get_session
+from collector.inventory_live import apply_inventory_level
+from collector.order_fetch import fetch_order_payload
 from collector.sales_live import apply_order, refresh_units_sold
 from config import OWN_STORE_DOMAIN
 from db.models import WebhookEvent
@@ -16,6 +18,7 @@ from db.models import WebhookEvent
 router = APIRouter(prefix="/api/webhooks", tags=["webhooks"])
 
 ORDER_TOPICS = {"orders/create", "orders/updated"}
+INVENTORY_TOPIC = "inventory_levels/update"
 
 
 def verify_shopify_hmac(body: bytes, header: str | None, secret: str) -> bool:
@@ -60,14 +63,24 @@ async def shopify_webhook(
     duplicate = session.scalar(select(WebhookEvent.id).where(WebhookEvent.event_id == event_id)) is not None
     if not duplicate:
         resource_id = payload.get("id") if isinstance(payload.get("id"), int) else None
+        if topic == INVENTORY_TOPIC:
+            resource_id = payload.get("inventory_item_id") if isinstance(payload.get("inventory_item_id"), int) else None
         session.add(WebhookEvent(
             event_id=event_id,
             topic=topic,
             shop_domain=OWN_STORE_DOMAIN,
             resource_id=resource_id,
         ))
-        if topic in ORDER_TOPICS:
-            touched = apply_order(session, payload)
+        if topic in ORDER_TOPICS and resource_id is not None:
+            fresh = fetch_order_payload(resource_id)
+            touched = apply_order(session, fresh or payload)
             refresh_units_sold(session, touched)
+        elif topic == INVENTORY_TOPIC:
+            apply_inventory_level(
+                session,
+                payload.get("inventory_item_id"),
+                payload.get("location_id"),
+                payload.get("available"),
+            )
         session.commit()
     return {"received": True, "topic": topic, "duplicate": duplicate}

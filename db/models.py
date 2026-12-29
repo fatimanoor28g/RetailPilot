@@ -190,3 +190,24 @@ class OrderLine(Base):
     order_created_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     cancelled: Mapped[bool] = mapped_column(Boolean, default=False)
     refunded_quantity: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+
+class InventoryItemLink(Base):
+    """Maps a Shopify inventory item to one of our variants, so stock events can find the right row."""
+
+    __tablename__ = "inventory_item_links"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    variant_id: Mapped[int] = mapped_column(ForeignKey("variants.id"), unique=True)
+    inventory_item_id: Mapped[int] = mapped_column(BigInteger, unique=True, index=True)
+
+
+class InventoryLevel(Base):
+    """Available quantity of one inventory item at one location. No customer data."""
+
+    __tablename__ = "inventory_levels"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    inventory_item_id: Mapped[int] = mapped_column(BigInteger, index=True)
+    location_id: Mapped[int] = mapped_column(BigInteger)
+    available: Mapped[int] = mapped_column(Integer, default=0)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
